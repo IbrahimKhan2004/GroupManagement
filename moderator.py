@@ -115,6 +115,26 @@ class Moderator:
         await self.report(f"[log only] would {escape(action)}\n\n{escape(full_text(m)[:500])}")
         return True
 
+    async def channel_log(self, text: str, m: Message | None = None):
+        """Post to the log channel, with the original message forwarded as proof."""
+        if not self.config.log_channel:
+            return
+        try:
+            await self.bot.send_message(self.config.log_channel, text)
+            if m:  # must run before the message is deleted
+                await self.bot.forward_message(self.config.log_channel, m.chat.id, m.message_id)
+        except TelegramAPIError as e:  # logging must never stop a ban
+            log.warning("Log channel failed: %s", e)
+
+    async def proof(self, action: str, m: Message, reason: str):
+        sender = m.sender_chat or m.from_user
+        name = m.sender_chat.title if m.sender_chat else m.from_user.full_name
+        username = f"@{sender.username}" if sender.username else "none"
+        await self.channel_log(
+            f"<b>{action}</b>\nName: {escape(name)}\nID: <code>{sender.id}</code>\n"
+            f"Username: {escape(username)}\nGroup: {escape(m.chat.title or str(m.chat.id))}\n"
+            f"Reason: {escape(reason)}\nMessage: {escape(full_text(m)[:1000]) or '(no text)'}", m)
+
     async def temp(self, chat_id: int, text: str, reply_to: int | None = None):
         sent = await self.bot.send_message(
             chat_id, text, reply_to_message_id=reply_to, allow_sending_without_reply=True)
@@ -131,6 +151,7 @@ class Moderator:
         chat = m.chat.id
         sender = m.sender_chat or m.from_user
         name = m.sender_chat.title if m.sender_chat else m.from_user.full_name
+        await self.proof("BANNED", m, reason)
         await m.delete()
         log.info("ban chat=%s user=%s reason=%s", chat, sender.id, reason)
         if m.sender_chat:
@@ -154,6 +175,7 @@ class Moderator:
         chat = m.chat.id
         log.info("review chat=%s message=%s reason=%s", chat, m.message_id, reason)
         text = escape(full_text(m)[:500])
+        await self.proof("HELD FOR REVIEW", m, reason)
         await m.delete()
         if m.sender_chat:  # channels cannot be muted
             return await self.report(f"Deleted a doubtful channel post ({escape(reason)})\n\n{text}")
