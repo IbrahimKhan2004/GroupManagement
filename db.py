@@ -1,7 +1,7 @@
 """MongoDB storage. Message text is never stored, only its hash."""
 from datetime import datetime, timedelta, timezone
 
-from pymongo import AsyncMongoClient
+from pymongo import AsyncMongoClient, UpdateOne
 from pymongo.errors import DuplicateKeyError
 
 DAY = 86400
@@ -40,6 +40,14 @@ class Database:
         doc = await self.db.hashes.find_one({"_id": fp})
         return doc["kind"] if doc else None
 
+    # learned word counts
+    async def train(self, tokens, kind, step):
+        await self.db.words.bulk_write(
+            [UpdateOne({"_id": t}, {"$inc": {kind: step}}, upsert=True) for t in [*tokens, "__total__"]])
+
+    async def word_counts(self, tokens) -> dict:
+        return {d["_id"]: d async for d in self.db.words.find({"_id": {"$in": tokens}})}
+
     # members
     async def clean_count(self, chat_id, user_id) -> int:
         doc = await self.db.members.find_one({"_id": f"{chat_id}:{user_id}"})
@@ -50,10 +58,10 @@ class Database:
             {"_id": f"{chat_id}:{user_id}"}, {"$inc": {"clean": 1}, "$set": {"seen": now()}}, upsert=True)
 
     # bans
-    async def add_ban(self, chat_id, user_id, name, reason, fp):
+    async def add_ban(self, chat_id, user_id, name, reason, fp, tokens=()):
         await self.db.bans.update_one(
             {"_id": f"{chat_id}:{user_id}"},
-            {"$set": {"name": name, "reason": reason, "fp": fp, "at": now()}}, upsert=True)
+            {"$set": {"name": name, "reason": reason, "fp": fp, "tokens": list(tokens), "at": now()}}, upsert=True)
 
     async def pop_ban(self, chat_id, user_id) -> dict | None:
         return await self.db.bans.find_one_and_delete({"_id": f"{chat_id}:{user_id}"})
