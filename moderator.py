@@ -2,6 +2,7 @@
 import asyncio
 import logging
 import time
+from datetime import timedelta
 from html import escape
 
 from aiogram import Bot
@@ -149,13 +150,24 @@ class Moderator:
             await m.delete()
 
     async def warn(self, m: Message):
-        """Abusive language: delete and warn, never ban."""
+        """Abusive language: delete and warn, mute if repeated, never ban."""
         if await self.dry(m, "delete: abusive language"):
             return
         await self.proof("DELETED", m, "abusive language")
         await m.delete()
         name = m.sender_chat.title if m.sender_chat else m.from_user.full_name
-        await self.temp(m.chat.id, f"{escape(name)}, please don't use abusive language.")
+        if m.sender_chat:  # channels cannot be muted
+            return await self.temp(m.chat.id, f"{escape(name)}, please don't use abusive language.")
+        count = await self.db.add_warn(m.chat.id, m.from_user.id)
+        limit, minutes = self.config.abuse_warnings, self.config.mute_minutes
+        if count <= limit:
+            return await self.temp(
+                m.chat.id, f"{escape(name)}, please don't use abusive language. Warning {count}/{limit}.")
+        await self.bot.restrict_chat_member(
+            m.chat.id, m.from_user.id, ChatPermissions(can_send_messages=False),
+            until_date=timedelta(minutes=minutes))
+        await self.db.reset_warns(m.chat.id, m.from_user.id)
+        await self.temp(m.chat.id, f"🔇 {escape(name)} is muted for {minutes} minutes for abusive language.")
 
     async def ban(self, m: Message, reason: str, fp: str | None):
         if await self.dry(m, f"ban: {reason}"):
