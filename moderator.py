@@ -122,6 +122,7 @@ class Moderator:
 
     async def remove(self, m: Message, reason: str):
         if not await self.dry(m, f"delete: {reason}"):
+            log.info("delete chat=%s message=%s reason=%s", m.chat.id, m.message_id, reason)
             await m.delete()
 
     async def ban(self, m: Message, reason: str, fp: str | None):
@@ -131,6 +132,7 @@ class Moderator:
         sender = m.sender_chat or m.from_user
         name = m.sender_chat.title if m.sender_chat else m.from_user.full_name
         await m.delete()
+        log.info("ban chat=%s user=%s reason=%s", chat, sender.id, reason)
         if m.sender_chat:
             await self.bot.ban_chat_sender_chat(chat, sender.id)
         else:
@@ -150,6 +152,7 @@ class Moderator:
         if await self.dry(m, f"hold for review: {reason}"):
             return
         chat = m.chat.id
+        log.info("review chat=%s message=%s reason=%s", chat, m.message_id, reason)
         text = escape(full_text(m)[:500])
         await m.delete()
         if m.sender_chat:  # channels cannot be muted
