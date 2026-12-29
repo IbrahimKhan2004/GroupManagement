@@ -16,6 +16,11 @@ The bot does nothing in groups that are not in `CHAT_IDS`.
 On Render: create a Web Service with the Docker runtime (it uses the `Dockerfile`) and set the health check path to `/health`.
 Free web services sleep when idle, so point a cron job at `https://<your-service>.onrender.com/health` every 10 minutes. Run only one instance.
 
+## Log channel
+Optional. Create a **private** channel, add the bot as admin with **Post messages**, and set
+`LOG_CHANNEL` to its ID (`-100...`). Bans and held messages are posted there with the original
+forwarded as proof. If the group blocks forwarding, only the text is posted.
+
 ## Log-only mode
 The bot acts automatically from the start. To only get reports, send `/set dry_run true`.
 Send `/set dry_run false` to resume.
@@ -62,5 +67,10 @@ The database keeps hashed words and counts.
 - Bans expire from the database after 90 days, member records after 180 days (the Telegram ban stays).
 - Groq receives the message text only. TMDB receives short messages. CAS receives the user ID.
 - Owner alerts contain up to 500 characters of the message.
+- The log channel keeps names, IDs, usernames and messages until you delete them.
 - Admins are never checked. Buttons verify that the presser is an admin of that group.
 - Tell your group members that messages are checked automatically.
+
+## Files
+`bot.py` start, `config.py` settings, `moderator.py` decisions, `admin.py` commands,
+`rules.py` text rules, `learner.py` self-learning, `services.py` CAS/Groq/TMDB, `db.py` MongoDB, `test_bot.py` tests.
