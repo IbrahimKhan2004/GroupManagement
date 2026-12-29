@@ -82,6 +82,9 @@ class Moderator:
             if not verdict or verdict["label"] == "spam" or verdict["confidence"] < self.config.ai_confidence:
                 return await self.review(m, ", ".join(why))
 
+        if self.config.abuse_filter and self.services.abusive(text):
+            return await self.warn(m)
+
         if self.config.movie_filter and text:
             if kind == "movie" or rules.movie_request(text):
                 return await self.redirect(m, delete=True)
@@ -144,6 +147,15 @@ class Moderator:
         if not await self.dry(m, f"delete: {reason}"):
             log.info("delete chat=%s message=%s reason=%s", m.chat.id, m.message_id, reason)
             await m.delete()
+
+    async def warn(self, m: Message):
+        """Abusive language: delete and warn, never ban."""
+        if await self.dry(m, "delete: abusive language"):
+            return
+        await self.proof("DELETED", m, "abusive language")
+        await m.delete()
+        name = m.sender_chat.title if m.sender_chat else m.from_user.full_name
+        await self.temp(m.chat.id, f"{escape(name)}, please don't use abusive language.")
 
     async def ban(self, m: Message, reason: str, fp: str | None):
         if await self.dry(m, f"ban: {reason}"):
