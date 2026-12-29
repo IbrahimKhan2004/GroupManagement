@@ -111,6 +111,7 @@ class AdminPanel:
         if action == "ban":
             await q.bot.ban_chat_member(chat, user_id)
             await db.add_ban(chat, user_id, str(user_id), "confirmed by admin", None)
+            await moderator.channel_log(f"<b>BAN CONFIRMED</b>\nID: <code>{user_id}</code>\nBy: {escape(q.from_user.full_name)}")
         else:
             await self._release(q, chat, user_id)
             await moderator.forgive(chat, user_id)
