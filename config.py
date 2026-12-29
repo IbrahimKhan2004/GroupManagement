@@ -37,6 +37,7 @@ class Config:
         self.mongo_uri = os.environ["MONGO_URI"]
         self.owner_ids = _ids("OWNER_IDS")   # get alerts, may use /set
         self.chat_ids = _ids("CHAT_IDS")     # the bot acts only in these groups
+        self.log_channel = int(os.getenv("LOG_CHANNEL") or 0)  # private channel for ban proof
         self.groq_key = os.getenv("GROQ_API_KEY", "")
         self.groq_models = os.getenv(
             "GROQ_MODELS", "openai/gpt-oss-20b,openai/gpt-oss-120b,qwen/qwen3.8-27b").split(",")
