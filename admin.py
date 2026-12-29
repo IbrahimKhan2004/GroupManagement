@@ -36,7 +36,9 @@ class AdminPanel:
         extra = "\nYou will get alerts here." if m.from_user.id in config.owner_ids else ""
         await m.answer(f"Group manager bot.\nYour ID: <code>{m.from_user.id}</code>{extra}")
 
-    async def settings(self, m: Message, config):
+    async def settings(self, m: Message, config, db):
+        seen = (await db.word_counts(["__total__"])).get("__total__", {})
+        await m.answer(f"Learned: {seen.get('spam', 0)} spam, {seen.get('ham', 0)} normal")
         await m.answer("\n".join(f"<code>{k}</code> = {config.values[k]}" for k in BEHAVIOUR))
 
     async def set_value(self, m: Message, command: CommandObject, config, db):
@@ -65,9 +67,10 @@ class AdminPanel:
             await db.learn(fp, command.command)
         if command.command == "movie":
             return await moderator.redirect(target, delete=True)
+        await moderator.learner.learn(text, "ham")
         await m.answer("Allowed.")
 
-    async def unban(self, m: Message, command: CommandObject, config):
+    async def unban(self, m: Message, command: CommandObject, config, moderator):
         try:
             user_id = int(command.args)
         except (TypeError, ValueError):
@@ -75,6 +78,7 @@ class AdminPanel:
         chats = config.chat_ids if m.chat.type == "private" else [m.chat.id]
         for chat in chats:
             await self._release(m, chat, user_id)
+            await moderator.forgive(chat, user_id)
         await m.answer("Done.")
 
     async def _release(self, event, chat: int, user_id: int):
@@ -98,8 +102,6 @@ class AdminPanel:
             await db.add_ban(chat, user_id, str(user_id), "confirmed by admin", None)
         else:
             await self._release(q, chat, user_id)
-            record = await db.pop_ban(chat, user_id)
-            if record and record.get("fp"):  # it was a mistake: forget the hash
-                await db.learn(record["fp"], "allow")
+            await moderator.forgive(chat, user_id)
         await q.answer("Done")
         await q.message.edit_text(f"{escape(q.message.text)}\n\n✅ {action} by {escape(q.from_user.full_name)}")
