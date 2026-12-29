@@ -1,7 +1,7 @@
 """MongoDB storage. Message text is never stored, only its hash."""
 from datetime import datetime, timedelta, timezone
 
-from pymongo import AsyncMongoClient, UpdateOne
+from pymongo import AsyncMongoClient, ReturnDocument, UpdateOne
 from pymongo.errors import DuplicateKeyError
 
 DAY = 86400
@@ -21,6 +21,7 @@ class Database:
         await self.db.members.create_index("seen", expireAfterSeconds=180 * DAY)
         await self.db.appeals.create_index("at", expireAfterSeconds=DAY)
         await self.db.notices.create_index("due")
+        await self.db.warns.create_index("at", expireAfterSeconds=DAY)
 
     async def close(self):
         await self.client.close()
@@ -47,6 +48,16 @@ class Database:
 
     async def word_counts(self, tokens) -> dict:
         return {d["_id"]: d async for d in self.db.words.find({"_id": {"$in": tokens}})}
+
+    # abuse warnings, forgotten a day after the last one
+    async def add_warn(self, chat_id, user_id) -> int:
+        doc = await self.db.warns.find_one_and_update(
+            {"_id": f"{chat_id}:{user_id}"}, {"$inc": {"count": 1}, "$set": {"at": now()}},
+            upsert=True, return_document=ReturnDocument.AFTER)
+        return doc["count"]
+
+    async def reset_warns(self, chat_id, user_id):
+        await self.db.warns.delete_one({"_id": f"{chat_id}:{user_id}"})
 
     # members
     async def clean_count(self, chat_id, user_id) -> int:
