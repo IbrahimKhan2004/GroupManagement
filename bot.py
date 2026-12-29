@@ -1,6 +1,7 @@
 """Entry point: python bot.py"""
 import asyncio
 import logging
+from logging.handlers import RotatingFileHandler
 
 from aiohttp import web
 from aiogram import Bot, Dispatcher, Router
@@ -8,7 +9,7 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.types import Message
 
 from admin import AdminPanel
-from config import Config
+from config import LOG_FILE, Config
 from db import Database
 from moderator import Moderator
 from services import Services
@@ -61,5 +62,6 @@ class GroupManagerBot:
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+                        handlers=[logging.StreamHandler(), RotatingFileHandler(LOG_FILE, maxBytes=1_000_000, backupCount=1)])
     asyncio.run(GroupManagerBot().run())
