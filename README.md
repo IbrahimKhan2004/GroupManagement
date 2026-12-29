@@ -40,6 +40,7 @@ Send `/set dry_run false` to resume.
 | use_cas | true | ban users listed by CAS |
 | use_ai | true | ask Groq about doubtful messages |
 | use_tmdb | true | match short messages against movie titles |
+| use_learning | true | learn from bans, normal chat and corrections |
 | ban_score | 70 | rule score that bans directly |
 | doubt_score | 40 | rule score that needs a second opinion |
 | ai_confidence | 80 | AI confidence needed to act |
@@ -47,6 +48,12 @@ Send `/set dry_run false` to resume.
 | notice_seconds | 120 | lifetime of bot notices |
 
 If a message is doubtful and Groq is unavailable, it is deleted, the user is muted and owners decide.
+
+## Learning
+Bans (except CAS ones) teach spam words; clean messages from trusted members teach normal words.
+Unban and `/allow` correct mistakes. It starts judging after 30 spam and 100 normal examples,
+and on its own it only asks for a second opinion (Groq, or owner review). `/settings` shows progress.
+The database keeps hashed words and counts.
 
 ## Privacy and security
 - Secrets come only from environment variables. Never commit them.
@@ -59,4 +66,4 @@ If a message is doubtful and Groq is unavailable, it is deleted, the user is mut
 
 ## Files
 `bot.py` start, `config.py` settings, `moderator.py` decisions, `admin.py` commands,
-`rules.py` text rules, `services.py` CAS/Groq/TMDB, `db.py` MongoDB, `test_bot.py` tests.
+`rules.py` text rules, `learner.py` self-learning, `services.py` CAS/Groq/TMDB, `db.py` MongoDB, `test_bot.py` tests.
