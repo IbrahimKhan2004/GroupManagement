@@ -37,7 +37,7 @@ class GroupManagerBot:
     async def health_server(self):
         """Hosts like Render expect an open port."""
         app = web.Application()
-        app.router.add_get("/", lambda _: web.Response(text="ok"))
+        app.router.add_get("/{_:(health)?}", lambda _: web.Response(text="ok"))
         runner = web.AppRunner(app, access_log=None)
         await runner.setup()
         await web.TCPSite(runner, "0.0.0.0", self.config.port).start()
