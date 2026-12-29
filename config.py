@@ -24,6 +24,8 @@ BEHAVIOUR = {
     "use_tmdb": (_bool, "true"),
     "use_learning": (_bool, "true"),
     "abuse_filter": (_bool, "true"),
+    "abuse_warnings": (int, "2"),        # warnings before a mute
+    "mute_minutes": (int, "10"),
     "ban_score": (int, "70"),
     "doubt_score": (int, "40"),
     "ai_confidence": (int, "80"),        # percent needed for the AI to ban on its own
