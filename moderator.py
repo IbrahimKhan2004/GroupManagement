@@ -9,6 +9,7 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.types import ChatPermissions, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 import rules
+from learner import Learner
 
 log = logging.getLogger(__name__)
 
@@ -30,6 +31,7 @@ def buttons(*pairs) -> InlineKeyboardMarkup:
 class Moderator:
     def __init__(self, bot: Bot, config, db, services):
         self.bot, self.config, self.db, self.services = bot, config, db, services
+        self.learner = Learner(db)
         self._admins: dict[int, tuple[float, set[int]]] = {}
 
     async def is_admin(self, chat_id: int, user_id: int) -> bool:
@@ -57,13 +59,15 @@ class Moderator:
         if kind == "allow":
             return
         if self.config.use_cas and not m.sender_chat and await self.services.cas_banned(sender.id):
-            return await self.ban(m, "listed by CAS as a spammer", fp)
+            return await self.ban(m, "listed by CAS as a spammer", None)
         if kind == "spam":
             return await self.ban(m, "known spam", fp)
 
         name = m.sender_chat.title if m.sender_chat else m.from_user.full_name
         new = await self.db.clean_count(chat, sender.id) < self.config.new_member_messages
         score, why = rules.spam_score(text, name or "", new)
+        if self.config.use_learning and await self.learner.looks_spam(text):
+            score, why = score + 40, why + ["learned pattern"]
         if score >= self.config.ban_score:
             return await self.ban(m, ", ".join(why), fp)
         if m.forward_origin and self.config.delete_forwards:
@@ -90,6 +94,8 @@ class Moderator:
 
         if not edited:
             await self.db.add_clean(chat, sender.id)
+            if self.config.use_learning and not score and not new:
+                await self.learner.learn(text, "ham")
 
     async def ask_ai(self, text):
         return await self.services.classify(text) if self.config.use_ai else None
@@ -129,7 +135,10 @@ class Moderator:
             await self.bot.ban_chat_sender_chat(chat, sender.id)
         else:
             await self.bot.ban_chat_member(chat, sender.id)
-        await self.db.add_ban(chat, sender.id, name, reason, fp)
+        # not from CAS or from its own guesses, so mistakes do not feed themselves
+        teach = self.config.use_learning and fp and "learned" not in reason
+        tokens = await self.learner.learn(full_text(m), "spam") if teach else []
+        await self.db.add_ban(chat, sender.id, name, reason, fp, tokens)
         if fp:
             await self.db.learn(fp, "spam")
         await self.temp(chat, f"🚫 <b>{escape(name)}</b> was banned\nReason: {escape(reason)}")
@@ -171,6 +180,14 @@ class Moderator:
         if await self.db.first_appeal(user.id):
             await self.report(f"Unban request (Request Group) from {escape(user.full_name)} "
                               f"(<code>{user.id}</code>)\n\n{escape(text[:500])}")
+
+    async def forgive(self, chat_id: int, user_id: int):
+        """An unban means the bot was wrong: unlearn it."""
+        record = await self.db.pop_ban(chat_id, user_id)
+        if record:
+            if record.get("fp"):
+                await self.db.learn(record["fp"], "allow")
+            await self.learner.undo_spam(record.get("tokens"))
 
     async def cleanup_loop(self):
         while True:
