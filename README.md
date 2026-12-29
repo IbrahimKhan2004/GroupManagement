@@ -13,8 +13,8 @@ Telegram anti-spam bot (aiogram 3, MongoDB, optional Groq and TMDB).
 `OWNER_IDS` and `CHAT_IDS` are comma separated. Group IDs look like `-100...`.
 The bot does nothing in groups that are not in `CHAT_IDS`.
 
-On Render: use a Web Service, build `pip install -r requirements.txt`, start `python bot.py`.
-Free web services sleep when idle, so ping the service URL regularly. Run only one instance.
+On Render: create a Web Service with the Docker runtime (it uses the `Dockerfile`) and set the health check path to `/health`.
+Free web services sleep when idle, so point a cron job at `https://<your-service>.onrender.com/health` every 10 minutes. Run only one instance.
 
 ## Log-only mode
 The bot acts automatically from the start. To only get reports, send `/set dry_run true`.
