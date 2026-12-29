@@ -23,6 +23,7 @@ BEHAVIOUR = {
     "use_ai": (_bool, "true"),
     "use_tmdb": (_bool, "true"),
     "use_learning": (_bool, "true"),
+    "abuse_filter": (_bool, "true"),
     "ban_score": (int, "70"),
     "doubt_score": (int, "40"),
     "ai_confidence": (int, "80"),        # percent needed for the AI to ban on its own
@@ -43,6 +44,10 @@ class Config:
             "GROQ_MODELS", "openai/gpt-oss-20b,openai/gpt-oss-120b,qwen/qwen3.8-27b").split(",")
         self.tmdb_token = os.getenv("TMDB_TOKEN", "")
         self.request_group = os.getenv("REQUEST_GROUP", "@movies_series_requests_groups")
+        base = "https://raw.githubusercontent.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words/master/"
+        self.abuse_lists = os.getenv("ABUSE_LISTS", f"{base}en,{base}hi").split(",")
+        # everyday words that the public lists wrongly include
+        self.ignore_words = os.getenv("IGNORE_WORDS", "maal,pataka,patakha,kutta,suar,gucchi,hawas,saala").split(",")
         self.port = int(os.getenv("PORT", "8080"))
         self.values = {k: cast(os.getenv(k.upper(), d)) for k, (cast, d) in BEHAVIOUR.items()}
 
