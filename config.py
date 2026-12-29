@@ -19,6 +19,7 @@ BEHAVIOUR = {
     "use_cas": (_bool, "true"),
     "use_ai": (_bool, "true"),
     "use_tmdb": (_bool, "true"),
+    "use_learning": (_bool, "true"),
     "ban_score": (int, "70"),
     "doubt_score": (int, "40"),
     "ai_confidence": (int, "80"),        # percent needed for the AI to ban on its own
