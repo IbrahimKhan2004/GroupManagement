@@ -3,10 +3,10 @@ from html import escape
 
 from aiogram import F, Router
 from aiogram.filters import BaseFilter, Command, CommandObject
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import BufferedInputFile, CallbackQuery, Message
 
 import rules
-from config import BEHAVIOUR
+from config import BEHAVIOUR, LOG_FILE
 from moderator import full_text
 
 
@@ -26,6 +26,7 @@ class AdminPanel:
         self.router = Router()
         r = self.router
         r.message.register(self.start, Command("start"), F.chat.type == "private")
+        r.message.register(self.send_log, Command("log"), F.chat.type == "private", IsAdmin())
         r.message.register(self.settings, Command("settings"), IsAdmin())
         r.message.register(self.set_value, Command("set"), IsAdmin())
         r.message.register(self.learn, Command("spam", "movie", "allow"), F.chat.type != "private", IsAdmin())
@@ -35,6 +36,16 @@ class AdminPanel:
     async def start(self, m: Message, config):
         extra = "\nYou will get alerts here." if m.from_user.id in config.owner_ids else ""
         await m.answer(f"Group manager bot.\nYour ID: <code>{m.from_user.id}</code>{extra}")
+
+    async def send_log(self, m: Message, config):
+        try:
+            with open(LOG_FILE, "rb") as f:
+                data = f.read().replace(config.bot_token.encode(), b"<token>")
+        except FileNotFoundError:
+            data = b""
+        if not data:
+            return await m.answer("The log is empty.")
+        await m.answer_document(BufferedInputFile(data, "log.txt"))
 
     async def settings(self, m: Message, config, db):
         seen = (await db.word_counts(["__total__"])).get("__total__", {})
