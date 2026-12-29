@@ -1,5 +1,8 @@
 """All configuration. Secrets come from env only; behaviour can be changed live with /set."""
 import os
+import tempfile
+
+LOG_FILE = os.path.join(tempfile.gettempdir(), "log.txt")  # writable even in Docker
 
 
 def _bool(v: str) -> bool:
