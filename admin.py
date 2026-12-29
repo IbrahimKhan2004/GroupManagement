@@ -30,6 +30,7 @@ class AdminPanel:
         r.message.register(self.settings, Command("settings"), IsAdmin())
         r.message.register(self.set_value, Command("set"), IsAdmin())
         r.message.register(self.learn, Command("spam", "movie", "allow"), F.chat.type != "private", IsAdmin())
+        r.message.register(self.ban, Command("ban"), F.chat.type != "private", IsAdmin())
         r.message.register(self.unban, Command("unban"), IsAdmin())
         r.callback_query.register(self.button, F.data.regexp(r"^(ban|unban):-?\d+:-?\d+$"))
 
@@ -80,6 +81,27 @@ class AdminPanel:
             return await moderator.redirect(target, delete=True)
         await moderator.learner.learn(text, "ham")
         await m.answer("Allowed.")
+
+    async def ban(self, m: Message, command: CommandObject, moderator, db):
+        """Reply with /ban reason, or /ban user_id reason. Does not teach the spam filter."""
+        target = m.reply_to_message
+        args = (command.args or "").split(maxsplit=1)
+        if target and not (target.sender_chat and target.sender_chat.id == m.chat.id):
+            user_id = (target.sender_chat or target.from_user).id
+            reason = command.args or "banned by admin"
+        elif args and args[0].isdigit():
+            target, user_id = None, int(args[0])
+            reason = args[1] if len(args) > 1 else "banned by admin"
+        else:
+            return await m.answer("Reply with /ban reason, or use /ban user_id reason")
+        if await moderator.is_admin(m.chat.id, user_id):
+            return await m.answer("I can't ban an admin.")
+        if target:
+            return await moderator.ban(target, reason, None)
+        await m.bot.ban_chat_member(m.chat.id, user_id)
+        await db.add_ban(m.chat.id, user_id, str(user_id), reason, None)
+        await moderator.channel_log(f"<b>BANNED</b>\nID: <code>{user_id}</code>\nReason: {escape(reason)}")
+        await m.answer("Banned.")
 
     async def unban(self, m: Message, command: CommandObject, config, moderator):
         try:
