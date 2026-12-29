@@ -28,6 +28,7 @@ Send `/set dry_run false` to resume.
 | `/spam` (reply) | group admin | ban the sender and remember the text |
 | `/movie` (reply) | group admin | redirect and remember the text |
 | `/allow` (reply) | group admin | never act on this exact text again |
+| `/log` (private) | owner | get `log.txt` (cleared on redeploy) |
 | `/unban user_id` | admin | unban or unmute |
 
 ## Switches
@@ -63,7 +64,3 @@ The database keeps hashed words and counts.
 - Owner alerts contain up to 500 characters of the message.
 - Admins are never checked. Buttons verify that the presser is an admin of that group.
 - Tell your group members that messages are checked automatically.
-
-## Files
-`bot.py` start, `config.py` settings, `moderator.py` decisions, `admin.py` commands,
-`rules.py` text rules, `learner.py` self-learning, `services.py` CAS/Groq/TMDB, `db.py` MongoDB, `test_bot.py` tests.
