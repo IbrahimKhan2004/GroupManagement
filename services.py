@@ -22,9 +22,23 @@ class Services:
         self.config = config
         self.http: aiohttp.ClientSession | None = None
         self.cas_cache: dict[int, bool] = {}
+        self.bad_words: set[str] = set()
 
     async def start(self):
         self.http = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10))
+        for url in filter(None, self.config.abuse_lists):
+            try:
+                async with self.http.get(url.strip(), raise_for_status=True) as r:
+                    self.bad_words |= {normalize(line) for line in (await r.text()).splitlines()}
+            except Exception as e:
+                log.warning("Word list failed: %s", type(e).__name__)
+        self.bad_words -= {normalize(w) for w in self.config.ignore_words} | {""}
+        log.info("Loaded %s bad words", len(self.bad_words))
+
+    def abusive(self, text: str) -> bool:
+        """Whole words and phrases only, so "class" never matches a shorter word."""
+        padded = f" {normalize(text)} "
+        return any(f" {w} " in padded for w in self.bad_words)
 
     async def close(self):
         await self.http.close()
